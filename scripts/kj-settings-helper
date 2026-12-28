@@ -1263,7 +1263,12 @@ def reload_shell(config_path: str = "") -> None:
 
 
 def wifi_connect(ssid: str, use_saved: bool) -> None:
-    """Connect to a Wi-Fi network without ever exposing passphrases in process argv."""
+    """Connect to a Wi-Fi network without ever exposing passphrases in process argv.
+
+    nmcli does not take "--" as an end-of-options marker (it reads it as a
+    connection name), so SSIDs are passed after the "id" keyword instead,
+    which nmcli always treats as a value, even when it starts with "-".
+    """
     if not ssid or len(ssid) > 64 or "\x00" in ssid or "\n" in ssid or "\r" in ssid:
         sys.stderr.write("Invalid Wi-Fi SSID.\n")
         sys.exit(1)
@@ -1281,7 +1286,7 @@ def wifi_connect(ssid: str, use_saved: bool) -> None:
 
     # Activate existing saved profile directly when no new password is supplied
     if use_saved and not password:
-        rc, _, err = run_cmd(["nmcli", "--wait", "20", "connection", "up", "--", "id", ssid], timeout=25)
+        rc, _, err = run_cmd(["nmcli", "--wait", "20", "connection", "up", "id", ssid], timeout=25)
         if rc != 0:
             if err:
                 sys.stderr.write(err + "\n")
@@ -1289,10 +1294,10 @@ def wifi_connect(ssid: str, use_saved: bool) -> None:
         return
 
     # Check whether a profile with this exact id already exists
-    rc_show, _, _ = run_cmd(["nmcli", "-g", "connection.id", "connection", "show", "--", "id", ssid], timeout=5)
+    rc_show, _, _ = run_cmd(["nmcli", "-g", "connection.id", "connection", "show", "id", ssid], timeout=5)
     created_profile = False
     if rc_show != 0:
-        add_cmd = ["nmcli", "connection", "add", "--", "type", "wifi", "con-name", ssid, "ssid", ssid]
+        add_cmd = ["nmcli", "connection", "add", "type", "wifi", "con-name", ssid, "ssid", ssid]
         if password:
             add_cmd += ["wifi-sec.key-mgmt", "wpa-psk"]
         rc_add, _, err_add = run_cmd(add_cmd, timeout=10)
@@ -1309,7 +1314,7 @@ def wifi_connect(ssid: str, use_saved: bool) -> None:
     prev_int = signal.signal(signal.SIGINT, _on_term)
     pw_path = None
     try:
-        up_cmd = ["nmcli", "--wait", "20", "connection", "up", "--", "id", ssid]
+        up_cmd = ["nmcli", "--wait", "20", "connection", "up", "id", ssid]
         if password:
             rt = str(_safe_runtime_dir())
             fd, pw_path = tempfile.mkstemp(prefix="kj-wifi-", dir=rt)
@@ -1329,7 +1334,7 @@ def wifi_connect(ssid: str, use_saved: bool) -> None:
         rc_up, _, err_up = run_cmd(up_cmd, timeout=25)
         if rc_up != 0:
             if created_profile:
-                run_cmd(["nmcli", "connection", "delete", "--", "id", ssid], timeout=5)
+                run_cmd(["nmcli", "connection", "delete", "id", ssid], timeout=5)
             if err_up:
                 sys.stderr.write(err_up + "\n")
             sys.exit(rc_up)

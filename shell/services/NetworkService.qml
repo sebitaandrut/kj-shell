@@ -271,7 +271,9 @@ QtObject {
         if (!available) {
             return;
         }
-        errorMessage = "";
+        // Keep errorMessage: actionProcess calls refresh() right after a failed action,
+        // and clearing it here hid every connection error. runAction() and
+        // onPopoverOpened() clear it instead.
         refreshStatus();
         if (!savedProcess.running) {
             savedProcess.running = true;
@@ -345,9 +347,9 @@ QtObject {
 
     function disconnectActive() {
         if (activeName.length > 0) {
-            runAction(["nmcli", "connection", "down", "--", "id", activeName]);
+            runAction(["nmcli", "connection", "down", "id", activeName]);
         } else if (activeDevice.length > 0) {
-            runAction(["nmcli", "device", "disconnect", "--", activeDevice]);
+            runAction(["nmcli", "device", "disconnect", activeDevice]);
         }
     }
 
@@ -356,7 +358,8 @@ QtObject {
         if (cleanName.length === 0) {
             return;
         }
-        runAction(["nmcli", "connection", "delete", "--", "id", cleanName]);
+        // No "--" here: nmcli reads it as a connection name. Values after "id" are never parsed as options.
+        runAction(["nmcli", "connection", "delete", "id", cleanName]);
     }
 
     Component.onCompleted: {
