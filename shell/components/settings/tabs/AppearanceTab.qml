@@ -12,7 +12,10 @@ Column {
     width: parent ? parent.width : 0
     spacing: Theme.bentoSpacing
 
-    Component.onCompleted: SettingsService.refreshInstalledThemes()
+    Component.onCompleted: {
+        SettingsService.refreshInstalledThemes();
+        SettingsService.refreshWallpapers();
+    }
 
     // ========================================================================
     // Card 1: Theme visual cards + Kinetics segmented control
@@ -526,6 +529,119 @@ Column {
                     font.weight: Font.Medium
                     text: parent.speedLabels[parent.activeStopIndex]
                     color: Theme.textPrimary
+                }
+            }
+        }
+    }
+
+    // ========================================================================
+    // Card 1b: Wallpaper (bundled default + images from the XDG Pictures folder)
+    // ========================================================================
+    BentoCard {
+        objectName: "app-wallpaper"
+        pad: 10
+        spacing: Theme.space2
+
+        Item {
+            width: parent.width
+            height: 24
+
+            UiText {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                role: "micro"
+                font.weight: Font.DemiBold
+                text: Strings.settingsSectionWallpaper.toUpperCase()
+                color: Theme.textMuted
+            }
+
+            ActionButton {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                size: "small"
+                text: Strings.settingsWallpaperOpenFolder
+                onClicked: FilesService.openWindow(SettingsService.picturesDir)
+            }
+        }
+
+        UiText {
+            width: parent.width
+            role: "caption"
+            wrapMode: Text.WordWrap
+            text: SettingsService.wallpaperCandidates.length > 0
+                ? Strings.settingsWallpaperHint
+                : Strings.settingsWallpaperEmpty
+            color: Theme.textSecondary
+        }
+
+        GridLayout {
+            width: parent.width
+            columns: 4
+            columnSpacing: Theme.space2
+            rowSpacing: Theme.space2
+
+            Repeater {
+                // First tile is the bundled default (path ""), then the user's pictures
+                model: [{ name: Strings.settingsWallpaperDefault, path: "" }].concat(SettingsService.wallpaperCandidates)
+
+                delegate: Rectangle {
+                    id: wpTile
+                    required property var modelData
+                    readonly property bool active: SettingsService.wallpaperPath === modelData.path
+
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.round(width * 9 / 16)
+                    radius: Theme.radiusControl
+                    color: Theme.surfaceSecondary
+                    clip: true
+                    border.width: active ? 2 : Theme.borderWidth
+                    border.color: active
+                        ? Theme.accent
+                        : (wpMouse.containsMouse ? Theme.borderHover : Theme.railModuleBorder)
+
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: wpTile.border.width
+                        source: wpTile.modelData.path === "" ? Theme.defaultWallpaper : Theme.fileUrl(wpTile.modelData.path)
+                        // Small decode size: thumbnails only, never full-resolution textures
+                        sourceSize: Qt.size(240, 135)
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                    }
+
+                    // Label only on the default tile (user pictures speak for themselves)
+                    Rectangle {
+                        visible: wpTile.modelData.path === ""
+                        anchors.left: parent.left
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 5
+                        width: defLabel.implicitWidth + 10
+                        height: defLabel.implicitHeight + 4
+                        radius: Theme.bentoRowRadius
+                        color: Theme.railModuleBg
+
+                        UiText {
+                            id: defLabel
+                            anchors.centerIn: parent
+                            role: "micro"
+                            text: wpTile.modelData.name
+                            color: Theme.textPrimary
+                        }
+                    }
+
+                    StateOverlay {
+                        hovered: wpMouse.containsMouse
+                        pressed: wpMouse.pressed
+                    }
+
+                    MouseArea {
+                        id: wpMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: SettingsService.setWallpaper(wpTile.modelData.path)
+                    }
                 }
             }
         }

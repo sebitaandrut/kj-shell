@@ -135,7 +135,7 @@ Item {
                     FilesService.selectSingle(itemData.path);
                 }
                 const menuW = 196;
-                const menuH = itemData && itemData.isArchive ? 292 : 244;
+                const menuH = (itemData && itemData.isArchive ? 292 : 244) + (itemData && itemData.isImage ? 28 : 0);
                 ctxX = Math.max(8, Math.min(shellCard.width - menuW - 8, sceneX));
                 ctxY = Math.max(8, Math.min(shellCard.height - menuH - 8, sceneY));
                 ctxOpen = true;
@@ -1711,6 +1711,19 @@ Item {
                                     UiText { anchors.verticalCenter: parent.verticalCenter; role: "caption"; text: Strings.filesCtxOpen; color: Theme.textPrimary }
                                 }
                                 MouseArea { id: cmOpen; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { const it = win.ctxItem; win.closeContextMenu(); FilesService.openItem(it); } }
+                            }
+
+                            // Set an image as the wallpaper
+                            Rectangle {
+                                visible: Boolean(win.ctxItem && win.ctxItem.isImage && !FilesService.isTrash)
+                                width: parent.width; height: 26; radius: Theme.bentoRowRadius; color: "transparent"
+                                StateOverlay { hovered: cmWp.containsMouse; pressed: cmWp.pressed }
+                                Row {
+                                    anchors.left: parent.left; anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "image"; size: 14; color: Theme.textSecondary }
+                                    UiText { anchors.verticalCenter: parent.verticalCenter; role: "caption"; text: Strings.filesCtxSetWallpaper; color: Theme.textPrimary }
+                                }
+                                MouseArea { id: cmWp; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { const it = win.ctxItem; win.closeContextMenu(); SettingsService.setWallpaper(it.path); } }
                             }
 
                             // Mount ISO image (read-only via udisks2 loop-setup)

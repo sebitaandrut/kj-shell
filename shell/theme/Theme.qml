@@ -10,9 +10,27 @@ QtObject {
     property string mode: "light"
     readonly property bool isDark: mode === "dark"
 
-    readonly property url wallpaper: isDark
+    readonly property url defaultWallpaper: isDark
         ? Qt.resolvedUrl("../assets/wallpapers/Glass_Clean_Dark_QHD.png")
         : Qt.resolvedUrl("../assets/wallpapers/Glass_Clean_Light_QHD.png")
+
+    // User-picked wallpaper (absolute path, set by SettingsService). Empty = bundled light/dark default.
+    property string customWallpaper: ""
+    // Set by WallpaperLayer when the custom image cannot be decoded (moved/deleted): fall back to the default
+    property bool customWallpaperBroken: false
+    readonly property url wallpaper: (customWallpaper.length > 0 && !customWallpaperBroken)
+        ? root.fileUrl(customWallpaper)
+        : defaultWallpaper
+
+    function fileUrl(path) {
+        // encodeURI leaves '#' and '?' alone, which would end the path early
+        return "file://" + encodeURI(path).replace(/#/g, "%23").replace(/\?/g, "%3F");
+    }
+
+    function setCustomWallpaper(path) {
+        customWallpaperBroken = false;
+        customWallpaper = path || "";
+    }
 
     readonly property string configDir: (Quickshell.env("HOME") || "") + "/.config/kj-shell"
     readonly property string themeFilePath: configDir + "/theme"

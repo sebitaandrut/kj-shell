@@ -67,6 +67,10 @@ Variants {
                 if (status === Image.Ready && wallpaperWindow.outgoingWallpaper !== "") {
                     fadeOutAnim.restart();
                 }
+                // A custom wallpaper that was moved or deleted falls back to the bundled default
+                if (status === Image.Error && Theme.customWallpaper.length > 0) {
+                    Theme.customWallpaperBroken = true;
+                }
             }
         }
 

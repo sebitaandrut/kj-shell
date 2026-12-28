@@ -26,6 +26,18 @@ QtObject {
         return base + "/kj-config-tool";
     }
     readonly property string umbrielConfigPath: (Quickshell.env("HOME") || "") + "/.config/umbriel/config.toml"
+    readonly property string filesToolPath: {
+        const base = (Quickshell.env("KJ_SCRIPTS_DIR") || "").trim()
+            || ((Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/kj-shell/scripts");
+        return base + "/kj-files-tool";
+    }
+
+    // Wallpaper: absolute path of the user's image ("" = bundled light/dark default)
+    property string wallpaperPath: ""
+    property var wallpaperCandidates: [] // [{ name, path }] images in the XDG Pictures folder, newest first
+    readonly property int wallpaperCandidateLimit: 23
+    // XDG Pictures folder from ~/.config/user-dirs.dirs (falls back to ~/Pictures)
+    property string picturesDir: (Quickshell.env("HOME") || "") + "/Pictures"
 
     // Phase 1 persisted settings (defaults preserve existing kj-shell behavior)
     property string motionLevel: "spring" // legacy derived field
@@ -649,8 +661,75 @@ QtObject {
             powerRespectInhibitors: root.powerRespectInhibitors,
             autoThemeEnabled: root.autoThemeEnabled,
             autoThemeLightHour: root.autoThemeLightHour,
-            autoThemeDarkHour: root.autoThemeDarkHour
+            autoThemeDarkHour: root.autoThemeDarkHour,
+            wallpaperPath: root.wallpaperPath
         }, null, 2) + "\n";
+    }
+
+    // ========================================================================
+    // WALLPAPER
+    // ========================================================================
+    function _isWallpaperPathValid(path) {
+        if (path === "") {
+            return true;
+        }
+        return path.startsWith("/") && path.indexOf("\n") < 0 && /\.(png|jpe?g|webp|bmp)$/i.test(path);
+    }
+
+    function setWallpaper(path) {
+        const p = String(path || "");
+        if (!root._isWallpaperPathValid(p)) {
+            return;
+        }
+        wallpaperPath = p;
+        Theme.setCustomWallpaper(p);
+        scheduleSave();
+    }
+
+    property FileView userDirsFile: FileView {
+        path: (Quickshell.env("HOME") || "") + "/.config/user-dirs.dirs"
+        preload: true
+        printErrors: false
+        onLoaded: {
+            const m = /^XDG_PICTURES_DIR="([^"\n]+)"/m.exec(text() || "");
+            if (m) {
+                const home = Quickshell.env("HOME") || "";
+                const dir = m[1].replace(/^\$HOME/, home);
+                if (dir.startsWith("/") && dir !== home) {
+                    root.picturesDir = dir;
+                }
+            }
+        }
+    }
+
+    property Process wallpaperScanProc: Process {
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const d = JSON.parse(text || "{}");
+                    const items = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
+                    const out = [];
+                    for (let i = 0; i < items.length && out.length < root.wallpaperCandidateLimit; ++i) {
+                        const it = items[i];
+                        if (it && !it.isDir && it.isImage && root._isWallpaperPathValid(String(it.path || ""))) {
+                            out.push({ name: String(it.name || ""), path: String(it.path) });
+                        }
+                    }
+                    root.wallpaperCandidates = out;
+                } catch (err) {
+                    root.wallpaperCandidates = [];
+                }
+            }
+        }
+    }
+
+    // One-shot scan, run when the Appearance tab opens (no watcher, no polling)
+    function refreshWallpapers() {
+        if (wallpaperScanProc.running) {
+            return;
+        }
+        wallpaperScanProc.command = [root.filesToolPath, "list", "--sort", "mtime", "--desc", "--", root.picturesDir];
+        wallpaperScanProc.running = true;
     }
 
     function scheduleSave() {
@@ -716,6 +795,10 @@ QtObject {
             }
             if (d.theme === "light" || d.theme === "dark") {
                 Theme.setMode(d.theme);
+            }
+            if (typeof d.wallpaperPath === "string" && root._isWallpaperPathValid(d.wallpaperPath)) {
+                wallpaperPath = d.wallpaperPath;
+                Theme.setCustomWallpaper(wallpaperPath);
             }
             if (typeof d.animationSpeed === "number" && d.animationSpeed >= 0.0 && d.animationSpeed <= 2.0) {
                 animationSpeed = Math.round(d.animationSpeed * 100) / 100;
