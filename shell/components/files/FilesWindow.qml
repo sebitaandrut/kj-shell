@@ -54,6 +54,10 @@ Item {
             property real ctxX: 0
             property real ctxY: 0
             property var ctxItem: null
+            property bool sortMenuOpen: false
+            property real sortMenuX: 0
+            property real sortMenuY: 0
+            readonly property real sortMenuWidth: 196
 
             // Inline modal dialog state ("", "mkdir", "rename", "extractTo", "emptyTrash")
             property string modalKind: ""
@@ -61,7 +65,7 @@ Item {
             property string modalTargetPath: ""
             property string modalPassword: ""
 
-            readonly property bool hasInlineOverlay: ctxOpen
+            readonly property bool hasInlineOverlay: ctxOpen || sortMenuOpen
                 || modalKind.length > 0
                 || FilesService.pendingExecPath.length > 0
                 || FilesService.pendingPasswordArchive.length > 0
@@ -146,6 +150,16 @@ Item {
                 ctxItem = null;
             }
 
+            function openSortMenu(anchorItem) {
+                closeContextMenu();
+                // Map into the menu's own parent: the window chrome places its children below the titlebar
+                const host = sortMenu.parent;
+                const pt = anchorItem.mapToItem(host, 0, anchorItem.height + 4);
+                sortMenuX = Math.max(8, Math.min(host.width - sortMenuWidth - 8, pt.x + anchorItem.width - sortMenuWidth));
+                sortMenuY = pt.y;
+                sortMenuOpen = true;
+            }
+
             function openMkdirDialog() {
                 closeContextMenu();
                 modalKind = "mkdir";
@@ -200,6 +214,10 @@ Item {
             }
 
             function cancelOverlays() {
+                if (sortMenuOpen) {
+                    sortMenuOpen = false;
+                    return true;
+                }
                 if (ctxOpen) {
                     closeContextMenu();
                     return true;
@@ -1009,6 +1027,18 @@ Item {
                                         }
                                     }
 
+                                    // Sort menu (name / date / size / type)
+                                    Rectangle {
+                                        id: sortBtn
+                                        width: 26; height: 26; radius: Theme.bentoRowRadius
+                                        color: win.sortMenuOpen ? Theme.accentSubtle : "transparent"
+                                        border.width: win.sortMenuOpen ? Theme.borderWidth : 0
+                                        border.color: Theme.accentBorder
+                                        StateOverlay { hovered: sortM.containsMouse; pressed: sortM.pressed; activeSurface: win.sortMenuOpen }
+                                        Icon { anchors.centerIn: parent; name: "arrow-up-down"; size: 14; color: win.sortMenuOpen ? Theme.accent : Theme.textSecondary }
+                                        MouseArea { id: sortM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.sortMenuOpen ? (win.sortMenuOpen = false) : win.openSortMenu(sortBtn) }
+                                    }
+
                                     // Toggle hidden files
                                     Rectangle {
                                         width: 26; height: 26; radius: Theme.bentoRowRadius
@@ -1667,6 +1697,85 @@ Item {
                             }
                         }
                     }
+                    }
+
+                    // ========================================================
+                    // INLINE SORT MENU (Ceramic Bento, anchored under the toolbar sort button)
+                    // ========================================================
+                    MouseArea {
+                        visible: win.sortMenuOpen
+                        anchors.fill: parent
+                        z: 40
+                        onClicked: win.sortMenuOpen = false
+                    }
+
+                    Rectangle {
+                        id: sortMenu
+                        visible: win.sortMenuOpen
+                        x: win.sortMenuX
+                        y: win.sortMenuY
+                        width: win.sortMenuWidth
+                        height: sortCol.implicitHeight + 10
+                        radius: Theme.bentoCardRadius
+                        color: Theme.railModuleBg
+                        border.width: Theme.borderWidth
+                        border.color: Theme.borderFrosted
+                        z: 45
+
+                        Column {
+                            id: sortCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 5
+                            spacing: 2
+
+                            UiText {
+                                leftPadding: 8; topPadding: 4; bottomPadding: 2
+                                role: "caption"
+                                text: Strings.filesSortTitle
+                                color: Theme.textSecondary
+                            }
+
+                            Repeater {
+                                model: [
+                                    { key: "name", icon: "type", label: Strings.filesSortName },
+                                    { key: "mtime", icon: "calendar", label: Strings.filesSortDate },
+                                    { key: "size", icon: "hard-drive", label: Strings.filesSortSize },
+                                    { key: "type", icon: "file", label: Strings.filesSortType }
+                                ]
+
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    readonly property bool active: FilesService.sortBy === modelData.key
+                                    width: sortCol.width; height: 26; radius: Theme.bentoRowRadius; color: "transparent"
+                                    StateOverlay { hovered: sortRowM.containsMouse; pressed: sortRowM.pressed; activeSurface: parent.active }
+                                    Row {
+                                        anchors.left: parent.left; anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                                        Icon { anchors.verticalCenter: parent.verticalCenter; name: modelData.icon; size: 14; color: active ? Theme.accent : Theme.textSecondary }
+                                        UiText { anchors.verticalCenter: parent.verticalCenter; role: "caption"; font.weight: active ? Font.DemiBold : Font.Normal; text: modelData.label; color: Theme.textPrimary }
+                                    }
+                                    // Direction marker on the active key (up = ascending, down = descending)
+                                    Icon {
+                                        visible: active
+                                        anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                                        name: "arrow-up"; size: 12; color: Theme.accent
+                                        rotation: FilesService.sortDesc ? 180 : 0
+                                    }
+                                    MouseArea {
+                                        id: sortRowM
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        // Picking the active key again flips the direction
+                                        onClicked: {
+                                            win.sortMenuOpen = false;
+                                            FilesService.setSort(modelData.key);
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // ========================================================

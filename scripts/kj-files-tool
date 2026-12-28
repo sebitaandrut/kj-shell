@@ -998,7 +998,11 @@ def cmd_list(args: argparse.Namespace) -> dict:
     elif sort_key == "mtime":
         items.sort(key=lambda x: (0 if x["isDir"] else 1, -x["mtime"] if desc else x["mtime"], x["name"].lower()))
     else:
-        items.sort(key=lambda x: (0 if x["isDir"] else 1, x["name"].lower()), reverse=False)
+        if sort_key == "type":
+            # Group files by extension (folders have none), then by name
+            items.sort(key=lambda x: (0 if x["isDir"] else 1, x["extension"].lower(), x["name"].lower()))
+        else:
+            items.sort(key=lambda x: (0 if x["isDir"] else 1, x["name"].lower()))
         if desc:
             dirs = [x for x in items if x["isDir"]]
             files = [x for x in items if not x["isDir"]]
@@ -2789,7 +2793,7 @@ def main() -> None:
     p_list = sub.add_parser("list")
     p_list.add_argument("directory", nargs="?", default="")
     p_list.add_argument("--hidden", action="store_true")
-    p_list.add_argument("--sort", choices=("name", "size", "mtime"), default="name")
+    p_list.add_argument("--sort", choices=("name", "size", "mtime", "type"), default="name")
     p_list.add_argument("--desc", action="store_true")
     p_list.add_argument("--limit", type=int, default=2000)
 

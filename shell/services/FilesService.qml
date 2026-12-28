@@ -36,7 +36,7 @@ QtObject {
     property string _searchForQuery: ""
     readonly property bool isSearchActive: (root.filterQuery || "").trim().length > 0
     property bool showHidden: false
-    property string sortBy: "name" // "name" | "size" | "mtime"
+    property string sortBy: "name" // "name" | "size" | "mtime" | "type"
     property bool sortDesc: false
     // Zoom levels: 0 = List, 1 = Grid S, 2 = Grid M, 3 = Grid L, 4 = Grid XL
     property int zoomLevel: 0
