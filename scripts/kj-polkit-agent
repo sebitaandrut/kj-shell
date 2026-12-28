@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Start the first available Wayland-capable polkit authentication agent.
+# Umbriel has no built-in agent, so without one pkexec / GNOME Software / udisks
+# admin actions fail silently. Launched once from Umbriel autostart.
+# polkit-gnome is intentionally excluded: it segfaults when showing its dialog on Wayland.
+set -euo pipefail
+
+CANDIDATES=(
+    /usr/libexec/polkit-mate-authentication-agent-1          # Debian / Ubuntu (mate-polkit)
+    /usr/lib/mate-polkit/polkit-mate-authentication-agent-1  # Arch (mate-polkit)
+    /usr/libexec/polkit-kde-authentication-agent-1
+    /usr/lib/polkit-kde-authentication-agent-1
+    /usr/libexec/hyprpolkitagent
+    /usr/lib/hyprpolkitagent/hyprpolkitagent
+)
+
+for agent in "${CANDIDATES[@]}"; do
+    if [[ -x "$agent" ]]; then
+        exec "$agent"
+    fi
+done
+
+echo "kj-polkit-agent: no supported polkit agent found (install mate-polkit)" >&2
+exit 1

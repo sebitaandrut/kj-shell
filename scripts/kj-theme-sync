@@ -208,7 +208,10 @@ def cmd_detect_qt(args: argparse.Namespace) -> None:
     qt5ct = Path("/usr/bin/qt5ct").is_file()
 
     styles = ["Fusion"]
-    if Path("/usr/lib/qt6/plugins/styles/breeze6.so").is_file() or Path("/usr/lib/qt/plugins/styles/breeze.so").is_file():
+    breeze_paths = [Path("/usr/lib/qt6/plugins/styles/breeze6.so"), Path("/usr/lib/qt/plugins/styles/breeze.so")]
+    # Debian/Ubuntu install Qt plugins under the multiarch triplet (e.g. /usr/lib/x86_64-linux-gnu/qt6/...)
+    breeze_paths += sorted(Path("/usr/lib").glob("*/qt6/plugins/styles/breeze6.so"))
+    if any(p.is_file() for p in breeze_paths):
         styles.append("Breeze")
 
     env_val = os.environ.get("QT_QPA_PLATFORMTHEME", "")

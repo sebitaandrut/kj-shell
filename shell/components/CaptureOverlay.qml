@@ -20,6 +20,9 @@ Loader {
             readonly property real dpr: (Screen.devicePixelRatio && Screen.devicePixelRatio > 0)
                 ? Screen.devicePixelRatio
                 : 1.0
+            // Global (layout) offset of this output: grim captures every output in one image
+            readonly property real scrX: screen ? screen.x : 0
+            readonly property real scrY: screen ? screen.y : 0
             readonly property bool isWindowMode: CaptureService.mode === "window"
 
             // Area drag selection state
@@ -37,10 +40,10 @@ Loader {
                 : (dragging && selW >= 8 && selH >= 8)
 
             readonly property real selX: isWindowMode
-                ? (hoveredWindow ? hoveredWindow.x : 0)
+                ? (hoveredWindow ? hoveredWindow.x - scrX : 0)
                 : Math.min(startX, curX)
             readonly property real selY: isWindowMode
-                ? (hoveredWindow ? hoveredWindow.y : 0)
+                ? (hoveredWindow ? hoveredWindow.y - scrY : 0)
                 : Math.min(startY, curY)
             readonly property real selW: isWindowMode
                 ? (hoveredWindow ? hoveredWindow.w : 0)
@@ -53,7 +56,9 @@ Loader {
                 const wins = UmbrielService.visibleWindowsForOutput(screenName);
                 for (let i = 0; i < wins.length; ++i) {
                     const w = wins[i];
-                    if (px >= w.x && px <= (w.x + w.w) && py >= w.y && py <= (w.y + w.h)) {
+                    const gx = px + scrX;
+                    const gy = py + scrY;
+                    if (gx >= w.x && gx <= (w.x + w.w) && gy >= w.y && gy <= (w.y + w.h)) {
                         return w;
                     }
                 }
@@ -84,7 +89,10 @@ Loader {
             Image {
                 anchors.fill: parent
                 source: "file://" + CaptureService.frozenImagePath
-                fillMode: Image.PreserveAspectCrop
+                // Show only this output's part of the multi-output capture
+                sourceClipRect: Qt.rect(overlayWindow.scrX * overlayWindow.dpr, overlayWindow.scrY * overlayWindow.dpr,
+                                        overlayWindow.width * overlayWindow.dpr, overlayWindow.height * overlayWindow.dpr)
+                fillMode: Image.Stretch
                 cache: false
                 smooth: false
             }
@@ -223,8 +231,8 @@ Loader {
                         const rh = overlayWindow.selH;
                         if (rw >= 8 && rh >= 8) {
                             CaptureService.confirmCrop(
-                                overlayWindow.selX * overlayWindow.dpr,
-                                overlayWindow.selY * overlayWindow.dpr,
+                                (overlayWindow.selX + overlayWindow.scrX) * overlayWindow.dpr,
+                                (overlayWindow.selY + overlayWindow.scrY) * overlayWindow.dpr,
                                 rw * overlayWindow.dpr,
                                 rh * overlayWindow.dpr
                             );

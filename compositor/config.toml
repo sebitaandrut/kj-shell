@@ -8,8 +8,13 @@
 show_cheatsheet = false
 autostart = [
     "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP",
-    "qs -c kj-shell"
+    "qs -c kj-shell",
+    "\"${XDG_CONFIG_HOME:-$HOME/.config}/kj-shell/scripts/kj-polkit-agent\""
 ]
+
+# Session environment (Qt apps and Quickshell follow the qt6ct palette and icon theme)
+[environment]
+QT_QPA_PLATFORMTHEME = "qt6ct"
 
 # ==============================================================================
 # Outputs (auto-detected by Umbriel; configure via Settings -> Display)
@@ -215,6 +220,15 @@ default_pinned = true
 [[window_rule]]
 match.is_fullscreen = true
 corner_radius = 0
+
+# Polkit password dialogs: centered, focused and above other windows
+[[window_rule]]
+match.app_id = "^(polkit-mate-authentication-agent-1|org\\.kde\\.polkit-kde-authentication-agent-1|hyprpolkitagent)$"
+default_floating = true
+default_position = { x = 0, y = 0, anchor = "center" }
+default_focused = true
+default_pinned = true
+focus_on_activate = true
 
 [[window_rule]]
 match.app_id = "^org\\.quickshell$"

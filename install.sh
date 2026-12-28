@@ -169,6 +169,7 @@ install_deps_arch() {
         xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr
         xdg-user-dirs xdg-utils libnotify udisks2
         grim slurp wl-clipboard glib2 libarchive util-linux
+        mate-polkit qt6ct
     )
     [[ "$SKIP_GREETD" -eq 0 ]]    && OFFICIAL_PKGS+=(greetd)
     [[ "$WITH_KITTY" -eq 1 ]]     && OFFICIAL_PKGS+=(kitty)
@@ -196,6 +197,8 @@ install_deps_arch() {
 }
 
 install_deps_debian() {
+    # Wait for PackageKit/unattended-upgrades instead of aborting on a busy dpkg lock
+    local APT_OPTS=(-o DPkg::Lock::Timeout=180)
     local APT_PKGS=(
         ca-certificates curl python3
         qml6-module-qtquick qml6-module-qtquick-controls
@@ -207,6 +210,7 @@ install_deps_debian() {
         xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr
         xdg-user-dirs xdg-utils libnotify-bin udisks2
         grim slurp wl-clipboard libglib2.0-bin libarchive-tools util-linux
+        mate-polkit qt6ct
     )
     [[ "$SKIP_GREETD" -eq 0 ]]    && APT_PKGS+=(greetd)
     [[ "$WITH_KITTY" -eq 1 ]]     && APT_PKGS+=(kitty)
@@ -214,11 +218,11 @@ install_deps_debian() {
     [[ "$WITH_RECORDER" -eq 1 ]]  && APT_PKGS+=(wf-recorder)
 
     log "Updating APT package index and installing base packages (${#APT_PKGS[@]})..."
-    run_cmd sudo apt-get update
-    run_cmd sudo apt-get install -y "${APT_PKGS[@]}"
+    run_cmd sudo apt-get "${APT_OPTS[@]}" update
+    run_cmd sudo apt-get "${APT_OPTS[@]}" install -y "${APT_PKGS[@]}"
 
     if [[ "$WITH_ARCHIVES" -eq 1 ]]; then
-        run_cmd sudo apt-get install -y unrar || warn "Could not install 'unrar' (enable Ubuntu multiverse repo if you need .rar extraction)."
+        run_cmd sudo apt-get "${APT_OPTS[@]}" install -y unrar || warn "Could not install 'unrar' (enable Ubuntu multiverse repo if you need .rar extraction)."
     fi
 
     # 1a. Umbriel via official Noctalia signed flat APT repository (DEB822 .sources; extract keyring GPG only)
@@ -306,18 +310,18 @@ Suites: ${NOCTALIA_SUITES}
 Architectures: amd64
 EOF
             sudo install -Dm644 -- "$SOURCES_TMP" /etc/apt/sources.list.d/noctalia.sources
-            sudo apt-get update
+            sudo apt-get "${APT_OPTS[@]}" update
         fi
     fi
     if ! command -v umbriel >/dev/null 2>&1; then
-        run_cmd sudo apt-get install -y umbriel
+        run_cmd sudo apt-get "${APT_OPTS[@]}" install -y umbriel
     fi
 
     # 1b. Quickshell: prefer official Debian/Ubuntu Universe repo; fallback to pinned PPA on Ubuntu with confirmation
     if ! command -v qs >/dev/null 2>&1; then
         if apt-cache show quickshell >/dev/null 2>&1; then
             log "Installing quickshell from official APT repository..."
-            run_cmd sudo apt-get install -y quickshell
+            run_cmd sudo apt-get "${APT_OPTS[@]}" install -y quickshell
         elif [[ "$DISTRO_ID" == "ubuntu" || "$DISTRO_ID_LIKE" == *"ubuntu"* ]]; then
             log "Quickshell is not in this Ubuntu release's official repos."
             if [[ "$DRY_RUN" -eq 1 ]]; then
@@ -325,7 +329,7 @@ EOF
             else
                 read -r -p "Add community PPA ppa:avengemedia/danklinux (pinned strictly to 'quickshell')? [y/N]: " ppa_ans
                 if [[ "${ppa_ans,,}" == "y" || "${ppa_ans,,}" == "s" ]]; then
-                    sudo apt-get install -y software-properties-common
+                    sudo apt-get "${APT_OPTS[@]}" install -y software-properties-common
                     sudo add-apt-repository -y ppa:avengemedia/danklinux
                     cat << 'EOF' | sudo tee /etc/apt/preferences.d/kj-quickshell-ppa.pref >/dev/null
 Package: *
@@ -336,8 +340,8 @@ Package: quickshell
 Pin: release o=LP-PPA-avengemedia-danklinux
 Pin-Priority: 500
 EOF
-                    sudo apt-get update
-                    sudo apt-get install -y quickshell
+                    sudo apt-get "${APT_OPTS[@]}" update
+                    sudo apt-get "${APT_OPTS[@]}" install -y quickshell
                 else
                     warn "Skipped Quickshell PPA. Install Quickshell manually from https://quickshell.org before starting kj-shell."
                 fi
@@ -385,6 +389,8 @@ default=gtk
 org.freedesktop.impl.portal.Settings=gtk
 org.freedesktop.impl.portal.ScreenCast=wlr
 org.freedesktop.impl.portal.Screenshot=wlr
+# Luciole's file chooser when installed (Umbriel's default), GTK otherwise
+org.freedesktop.impl.portal.FileChooser=luciole;gtk
 EOF
     fi
 fi
