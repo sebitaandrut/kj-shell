@@ -176,6 +176,10 @@ QtObject {
 
     // Settings — Sound tab
     readonly property string settingsSectionOutputAudio: tr("Audio Output", "Salida de audio")
+    readonly property string settingsSectionInputAudio: tr("Microphone", "Micrófono")
+    readonly property string settingsMicVolumeLabel: tr("Input Volume", "Volumen de entrada")
+    readonly property string settingsMicMuteLabel: tr("Mute Microphone", "Silenciar micrófono")
+    readonly property string settingsMicUnavailable: tr("No microphone detected", "No se detectó ningún micrófono")
     readonly property string settingsAudioDeviceLabel: tr("Output Devices", "Dispositivos de salida")
     readonly property string settingsAudioUnavailable: tr("No active output device", "Sin dispositivo de salida activo")
     readonly property string settingsAudioDefaultBadge: tr("Default", "Predeterminado")

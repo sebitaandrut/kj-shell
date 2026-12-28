@@ -2053,6 +2053,31 @@ PanelWindow {
                             y: Math.round((parent.height - height) / 2)
                             spacing: 10
 
+                            // Microphone in use: mic glyph + 6px danger dot, only while an app records
+                            // from a microphone (PipeWire stream bindings; zero cost when idle)
+                            Row {
+                                visible: AudioService.micInUse
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 3
+
+                                Icon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: AudioService.micMuted ? "mic-off" : "mic"
+                                    size: 16
+                                    color: statusPill.isHubOpen
+                                        ? Theme.textOnActive
+                                        : (AudioService.micMuted ? Theme.textMuted : Theme.textPrimary)
+                                }
+
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 6
+                                    height: 6
+                                    radius: 3
+                                    color: AudioService.micMuted ? Theme.textMuted : Theme.danger
+                                }
+                            }
+
                             // Volume
                             Row {
                                 visible: AudioService.available

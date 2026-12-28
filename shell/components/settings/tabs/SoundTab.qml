@@ -256,6 +256,233 @@ Column {
     }
 
     // ========================================================================
+    // Card 1b: PipeWire Input Devices (microphone), native Quickshell bindings
+    // ========================================================================
+    BentoCard {
+        objectName: "snd-input"
+        pad: 10
+        spacing: Theme.space2
+
+        UiText {
+            role: "micro"
+            font.weight: Font.DemiBold
+            text: Strings.settingsSectionInputAudio.toUpperCase()
+            color: Theme.textMuted
+        }
+
+        // Selectable PipeWire capture devices (internal mic, headset, USB)
+        Column {
+            width: parent.width
+            spacing: 4
+
+            Repeater {
+                model: AudioService.inputSources
+
+                delegate: Rectangle {
+                    id: srcRow
+                    required property var modelData
+                    readonly property bool isDefault: Boolean(modelData && AudioService.source && modelData.id === AudioService.source.id)
+
+                    width: parent.width
+                    height: 36
+                    radius: Theme.bentoRowRadius
+                    color: isDefault ? Theme.accentSubtle : Theme.surfaceSecondary
+                    border.width: Theme.borderWidth
+                    border.color: isDefault ? Theme.accentBorder : Theme.railModuleBorder
+
+                    Behavior on color {
+                        ColorAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic }
+                    }
+                    Behavior on border.color {
+                        ColorAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic }
+                    }
+
+                    StateOverlay {
+                        hovered: !srcRow.isDefault && srcMouse.containsMouse
+                        pressed: srcMouse.pressed
+                    }
+
+                    Row {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 10
+                        anchors.right: srcDefBadge.visible ? srcDefBadge.left : parent.right
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "mic"
+                            size: 14
+                            color: srcRow.isDefault ? Theme.accent : Theme.textSecondary
+                        }
+
+                        UiText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 22
+                            role: "body"
+                            font.weight: srcRow.isDefault ? Font.DemiBold : Font.Medium
+                            text: srcRow.modelData ? (srcRow.modelData.description || srcRow.modelData.nickname || srcRow.modelData.name || "") : ""
+                            color: Theme.textPrimary
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Rectangle {
+                        id: srcDefBadge
+                        visible: srcRow.isDefault
+                        anchors.right: parent.right
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 18
+                        implicitWidth: srcDefTxt.implicitWidth + 10
+                        radius: 4
+                        color: Theme.accentSubtle
+                        border.width: Theme.borderWidth
+                        border.color: Theme.accentBorder
+
+                        UiText {
+                            id: srcDefTxt
+                            anchors.centerIn: parent
+                            role: "micro"
+                            font.weight: Font.DemiBold
+                            text: Strings.settingsAudioDefaultBadge
+                            color: Theme.accent
+                        }
+                    }
+
+                    MouseArea {
+                        id: srcMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: srcRow.isDefault ? Qt.ArrowCursor : Qt.PointingHandCursor
+                        onClicked: {
+                            if (!srcRow.isDefault && srcRow.modelData) {
+                                AudioService.setDefaultSource(srcRow.modelData);
+                            }
+                        }
+                    }
+                }
+            }
+
+            UiText {
+                visible: AudioService.inputSources.length === 0
+                role: "caption"
+                text: Strings.settingsMicUnavailable
+                color: Theme.textMuted
+            }
+        }
+
+        // Microphone input volume slider
+        SettingsRow {
+            objectName: "snd-mic-volume"
+            showDivider: true
+            title: Strings.settingsMicVolumeLabel
+
+            Row {
+                spacing: 8
+                opacity: AudioService.micAvailable ? 1.0 : 0.4
+
+                Item {
+                    id: micVolTrack
+                    width: 150
+                    height: 20
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    readonly property real ratio: Math.max(0, Math.min(1, AudioService.micVolume))
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 4
+                        radius: 2
+                        color: Theme.surfaceTrack
+
+                        Rectangle {
+                            width: Math.round(parent.width * micVolTrack.ratio)
+                            height: parent.height
+                            radius: 2
+                            color: AudioService.micMuted ? Theme.textMuted : Theme.accent
+
+                            Behavior on width {
+                                enabled: !micVolMouse.pressed && Theme.motionEnabled
+                                NumberAnimation { duration: Theme.animThumb; easing.type: Easing.OutCubic }
+                            }
+                        }
+                    }
+
+                    Item {
+                        width: 10
+                        height: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: Math.max(0, Math.min(parent.width - width, Math.round(parent.width * micVolTrack.ratio) - 5))
+
+                        Behavior on x {
+                            enabled: !micVolMouse.pressed && Theme.motionEnabled
+                            NumberAnimation { duration: Theme.animThumb; easing.type: Easing.OutCubic }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 5
+                            color: AudioService.micMuted ? Theme.textMuted : Theme.accent
+                            transformOrigin: Item.Center
+                            scale: Theme.motionEnabled && micVolMouse.enabled
+                                ? (micVolMouse.pressed ? 1.32 : (micVolMouse.containsMouse ? 1.18 : 1.0))
+                                : 1.0
+
+                            Behavior on scale {
+                                NumberAnimation { duration: Theme.animThumb; easing.type: Easing.OutCubic }
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: micVolMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        preventStealing: true
+                        enabled: AudioService.micAvailable
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+
+                        function updateFromX(mx) {
+                            const r = Math.max(0, Math.min(1, mx / Math.max(1, width)));
+                            AudioService.setMicVolume(Math.round(r * 100) / 100);
+                        }
+                        onPressed: function(mouse) { updateFromX(mouse.x); }
+                        onPositionChanged: function(mouse) { if (pressed) updateFromX(mouse.x); }
+                    }
+                }
+
+                UiText {
+                    width: 40
+                    horizontalAlignment: Text.AlignRight
+                    anchors.verticalCenter: parent.verticalCenter
+                    role: "caption"
+                    tabular: true
+                    font.weight: Font.DemiBold
+                    text: AudioService.micVolumePercent + "%"
+                    color: AudioService.micMuted ? Theme.textMuted : Theme.textPrimary
+                }
+            }
+        }
+
+        // Mute toggle
+        SettingsRow {
+            showDivider: true
+            title: Strings.settingsMicMuteLabel
+
+            KjSwitch {
+                checked: AudioService.micMuted
+                interactive: AudioService.micAvailable
+                opacity: AudioService.micAvailable ? 1.0 : 0.45
+                onToggled: AudioService.toggleMicMute()
+            }
+        }
+    }
+
+    // ========================================================================
     // Card 2: Per-Application Audio Mixer (volume, mute, & sink routing)
     // ========================================================================
     BentoCard {

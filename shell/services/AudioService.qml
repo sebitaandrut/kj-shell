@@ -40,6 +40,78 @@ QtObject {
         objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : []
     }
 
+    // ========================================================================
+    // Microphone (default PipeWire source). Native Quickshell bindings: event-driven, no Process/Timer.
+    // ========================================================================
+    readonly property var source: Pipewire.defaultAudioSource
+    readonly property bool micAvailable: Boolean(source && source.audio)
+    readonly property bool micMuted: micAvailable ? Boolean(source.audio.muted) : false
+    readonly property real micVolume: micAvailable && !isNaN(source.audio.volume) ? source.audio.volume : 0
+    readonly property int micVolumePercent: Math.round(Math.max(0, Math.min(1.5, micVolume)) * 100)
+
+    property PwObjectTracker sourceTracker: PwObjectTracker {
+        objects: Pipewire.defaultAudioSource ? [Pipewire.defaultAudioSource] : []
+    }
+
+    // Hardware/virtual capture devices (no streams, no sinks)
+    readonly property var inputSources: {
+        const list = (Pipewire.nodes && Pipewire.nodes.values) ? Pipewire.nodes.values : [];
+        const out = [];
+        for (let i = 0; i < list.length; ++i) {
+            const n = list[i];
+            if (n && n.audio && !n.isStream && !n.isSink) {
+                out.push(n);
+            }
+        }
+        return out;
+    }
+
+    // Apps currently recording from a microphone. Peak meters (stream.monitor) and
+    // captures of an output's monitor (screen-recording audio) do not count.
+    readonly property var micUsers: {
+        const list = (Pipewire.nodes && Pipewire.nodes.values) ? Pipewire.nodes.values : [];
+        const names = [];
+        for (let i = 0; i < list.length; ++i) {
+            const n = list[i];
+            if (!n || !n.isStream || n.type !== PwNodeType.AudioInStream) {
+                continue;
+            }
+            const p = n.properties || {};
+            if (p["stream.monitor"] === "true" || p["stream.capture.sink"] === "true") {
+                continue;
+            }
+            const name = p["application.name"] || n.description || n.name || "";
+            if (name.length > 0 && names.indexOf(name) < 0) {
+                names.push(name);
+            }
+        }
+        return names;
+    }
+    readonly property bool micInUse: micUsers.length > 0
+
+    function setDefaultSource(node) {
+        if (node) {
+            Pipewire.preferredDefaultAudioSource = node;
+        }
+    }
+
+    function setMicVolume(nextVal) {
+        if (!micAvailable) {
+            return;
+        }
+        const clamped = Math.max(0, Math.min(1.0, nextVal));
+        if (clamped > 0 && source.audio.muted) {
+            source.audio.muted = false;
+        }
+        source.audio.volume = clamped;
+    }
+
+    function toggleMicMute() {
+        if (micAvailable) {
+            source.audio.muted = !source.audio.muted;
+        }
+    }
+
     // Single-shot auto-hide timer (never polls; only runs while OSD is shown)
     property Timer osdHideTimer: Timer {
         interval: 1600
