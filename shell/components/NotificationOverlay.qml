@@ -105,7 +105,9 @@ Loader {
                                 return;
                             }
                             if (isHovered) {
-                                progressAnim.pause();
+                                if (progressAnim.running) {
+                                    progressAnim.pause();
+                                }
                                 NotificationService.pauseToast(modelData.id);
                             } else {
                                 NotificationService.resumeToast(modelData.id);
@@ -138,8 +140,21 @@ Loader {
 
                         Component.onCompleted: {
                             enterAnim.restart();
-                            if (modelData && modelData.expiresAt > 0) {
-                                progressAnim.duration = toastDurationMs;
+                            if (!modelData) {
+                                return;
+                            }
+                            // Every change to NotificationService.toasts rebuilds all delegates, so a toast can be
+                            // recreated mid-absorption or while paused by a hover the new delegate never saw.
+                            // Pick that state back up, otherwise the toast never expires.
+                            if (modelData.absorbing) {
+                                startAbsorption();
+                                return;
+                            }
+                            if (modelData.paused) {
+                                NotificationService.resumeToast(modelData.id);
+                            }
+                            if (modelData.expiresAt > 0) {
+                                progressAnim.duration = Math.max(600, modelData.expiresAt - Date.now());
                                 progressAnim.restart();
                             }
                         }
