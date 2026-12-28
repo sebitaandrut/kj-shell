@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Services.UPower
 import "../../theme"
 import "../../i18n"
 import "../../services"
@@ -825,6 +826,26 @@ Loader {
                                 radius: 2
                                 color: batteryCard.batAccent
                             }
+                        }
+
+                        // Power profile (power-profiles-daemon over D-Bus via Quickshell UPower; event-driven, no polling)
+                        SegmentedControl {
+                            width: parent.width
+                            fillWidth: true
+                            controlHeight: 24
+                            textRole: "micro"
+                            model: {
+                                const list = [
+                                    { value: PowerProfile.PowerSaver, label: Strings.monitorPowerSaver },
+                                    { value: PowerProfile.Balanced, label: Strings.monitorPowerBalanced }
+                                ];
+                                if (PowerProfiles.hasPerformanceProfile) {
+                                    list.push({ value: PowerProfile.Performance, label: Strings.monitorPowerPerformance });
+                                }
+                                return list;
+                            }
+                            currentValue: PowerProfiles.profile
+                            onSelected: function(value) { PowerProfiles.profile = value; }
                         }
                     }
 
