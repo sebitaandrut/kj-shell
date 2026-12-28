@@ -240,10 +240,18 @@ QtObject {
                 if (!idx[entryId]) {
                     idx[entryId] = meta;
                 }
-                if (entryId.endsWith(".desktop")) {
-                    const baseId = entryId.slice(0, -8);
-                    if (baseId.length > 0 && !idx[baseId]) {
-                        idx[baseId] = meta;
+                const baseId = entryId.endsWith(".desktop") ? entryId.slice(0, -8) : entryId;
+                if (baseId.length > 0 && !idx[baseId]) {
+                    idx[baseId] = meta;
+                }
+                // Snap desktop files are named "<snap>_<app>" while the window app_id is usually
+                // just "<app>" (e.g. brave_brave.desktop -> app_id "brave"), and their
+                // StartupWMClass often belongs to the non-snap build. Index the app part too.
+                const snapSep = baseId.indexOf("_");
+                if (snapSep > 0 && snapSep < baseId.length - 1) {
+                    const snapApp = baseId.slice(snapSep + 1);
+                    if (!idx[snapApp]) {
+                        idx[snapApp] = meta;
                     }
                 }
             }
